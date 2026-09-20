@@ -1,4 +1,4 @@
-# AUTO-BOTIX Robotics Curriculum 🤖📚
+# Young-Engineer Robotics Curriculum 🤖📚
 
 Welcome to the official source code repository for the **AUTO-BOTIX Robotics Curriculum Book**. This repository contains all daily practicals and capstone project codes designed for hands-on learning with the AUTO-BOTIX development board and Arduino.
 
