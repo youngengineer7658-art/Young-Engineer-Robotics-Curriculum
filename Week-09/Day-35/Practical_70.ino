@@ -29,7 +29,7 @@ Button Mapping (Saved Custom Mapping):
 ▼ (VOL-)   -> Backward (0x06)
 ◀ (PREV)   -> Left     (0x02)
 ▶ (NEXT)   -> Right    (0x03)
-OK (PAUSE) -> Stop     (0x01)
+OK (PAUSE) -> Stop     (0x12)
 
 ==================================================
 */
@@ -55,7 +55,7 @@ OK (PAUSE) -> Stop     (0x01)
 #define DOWN    0x5   // Mapped from VOL-
 #define LEFT    0x2   // Mapped from PREV (|<<)
 #define RIGHT   0x3   // Mapped from NEXT (>>|)
-#define OK      0x1   // Mapped from PAUSE key
+#define OK      0x12   // Mapped from PAUSE key
 
 //------------------------------------------
 
