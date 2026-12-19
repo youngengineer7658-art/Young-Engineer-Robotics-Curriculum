@@ -1,16 +1,19 @@
 /*
 ==================================================
-Day 42 | Practical-84: Create Automatic Pump Timer
+Day 42 | Practical-83: Run Pump for Fixed Duration
 Board  : Young Engineer Board
 Hardware:
   - Pump Output Pin   : D9
-  - Button Pin        : A6 (Back Button for Override/Stop)
+  - Button Ladder Pin : A6 (Calibrated Ranges)
   - Display           : 0.96" I2C OLED (U8g2 - RAM Safe)
 
-Timer Logic (Non-blocking):
-  - IDLE / WAIT Time : 10 Seconds (Interval between watering)
-  - WATERING / RUN   : 3 Seconds (Active pump duration)
-  - Back Button (728-740): Emergency Pause / Resume timer
+Calibrated Button Values (A6):
+  - Select (925-938) : Trigger Fixed 5-Second Watering Burst
+  - Back   (728-740) : Emergency Cutoff (Instant Stop)
+
+Logic:
+  - Non-blocking millis() countdown timer
+  - Auto-shuts off pump after 5000 ms
 ==================================================
 */
 
@@ -20,62 +23,54 @@ Timer Logic (Non-blocking):
 #define PUMP_PIN    9
 #define BUTTONS_PIN A6
 
-// Calibrated Back Button (Emergency Stop / Pause)
+// Calibrated Button Ranges
+#define BTN_SEL_MIN  925
+#define BTN_SEL_MAX  938
 #define BTN_BACK_MIN 728
 #define BTN_BACK_MAX 740
 
+enum Button { BTN_NONE, BTN_SELECT, BTN_BACK };
+
+Button readButton() {
+  int val = analogRead(BUTTONS_PIN);
+  if (val >= BTN_SEL_MIN  && val <= BTN_SEL_MAX)  return BTN_SELECT;
+  if (val >= BTN_BACK_MIN && val <= BTN_BACK_MAX) return BTN_BACK;
+  return BTN_NONE;
+}
+
+// RAM-Safe OLED Constructor (128 bytes buffer)
 U8G2_SSD1306_128X64_NONAME_1_HW_I2C u8g2(U8G2_R0, /* reset=*/ U8X8_PIN_NONE);
 
-// Timing Intervals
-const unsigned long PUMP_RUN_MS  = 3000;  // 3 seconds pump ON
-const unsigned long PUMP_WAIT_MS = 10000; // 10 seconds pump OFF (Wait period)
-
-unsigned long stateStartTime = 0;
+// Timing Parameters
+const unsigned long RUN_DURATION_MS = 5000; // 5 seconds burst
+unsigned long pumpStartTime = 0;
 bool isPumpRunning = false;
-bool timerPaused   = false;
 
-bool lastBackState = false;
+Button lastButton = BTN_NONE;
 unsigned long lastDebounceTime = 0;
 const unsigned long debounceDelay = 200;
 
-bool isBackPressed() {
-  int val = analogRead(BUTTONS_PIN);
-  return (val >= BTN_BACK_MIN && val <= BTN_BACK_MAX);
-}
-
-void setPump(bool state) {
-  isPumpRunning = state;
-  digitalWrite(PUMP_PIN, isPumpRunning ? HIGH : LOW);
-  stateStartTime = millis();
-}
-
-void updateDisplay(int secondsRemaining) {
+void updateDisplay(int secondsLeft) {
   u8g2.firstPage();
   do {
     u8g2.setFont(u8g2_font_ncenB08_tr);
-    u8g2.drawStr(5, 12, "PRACTICAL-84: AUTO");
+    u8g2.drawStr(5, 12, "PRACTICAL-83: TIMER");
     u8g2.drawHLine(0, 15, 128);
 
-    if (timerPaused) {
-      u8g2.drawStr(5, 36, "TIMER   : PAUSED");
-      u8g2.drawStr(5, 52, "PUMP    : OFF");
-      u8g2.drawStr(5, 63, "BACK: RESUME TIMER");
+    u8g2.drawStr(5, 34, "DURATION: 5 SEC");
+
+    u8g2.drawStr(5, 50, "PUMP    :");
+    if (isPumpRunning) {
+      u8g2.drawStr(65, 50, "ON");
+      
+      u8g2.drawStr(5, 62, "TIME LEFT:");
+      char secBuf[4];
+      itoa(secondsLeft, secBuf, 10);
+      u8g2.drawStr(75, 62, secBuf);
+      u8g2.drawStr(90, 62, "s");
     } else {
-      u8g2.drawStr(5, 34, "STATE   :");
-      if (isPumpRunning) {
-        u8g2.drawStr(65, 34, "WATERING");
-      } else {
-        u8g2.drawStr(65, 34, "WAITING");
-      }
-
-      u8g2.drawStr(5, 50, "PUMP    :");
-      u8g2.drawStr(65, 50, isPumpRunning ? "ON" : "OFF");
-
-      u8g2.drawStr(5, 62, "NEXT IN :");
-      char secBuf[5];
-      itoa(secondsRemaining, secBuf, 10);
-      u8g2.drawStr(65, 62, secBuf);
-      u8g2.drawStr(85, 62, "s");
+      u8g2.drawStr(65, 50, "IDLE");
+      u8g2.drawStr(5, 62, "PRESS SELECT TO RUN");
     }
   } while (u8g2.nextPage());
 }
@@ -86,60 +81,56 @@ void setup() {
 
   pinMode(PUMP_PIN, OUTPUT);
   pinMode(BUTTONS_PIN, INPUT);
+  digitalWrite(PUMP_PIN, LOW); // Initial safe state
 
   u8g2.begin();
 
-  // Start with pump OFF in WAIT state
-  setPump(false);
-
   Serial.println(F("========================================"));
-  Serial.println(F(" DAY 42 | PRACTICAL-84: AUTO PUMP TIMER "));
+  Serial.println(F(" DAY 42 | PRACTICAL-83: FIXED DURATION  "));
   Serial.println(F("========================================"));
-  Serial.println(F("Cycle: 3s ON / 10s OFF | Override: Back (A6)"));
+  Serial.println(F("Pump: D9 | Trigger: SELECT (A6) | Limit: 5s"));
 
-  updateDisplay(10);
+  updateDisplay(0);
 }
 
 void loop() {
-  // 1. Check Back Button (Pause / Resume toggle)
-  bool backPressed = isBackPressed();
-  if (backPressed && !lastBackState && (millis() - lastDebounceTime > debounceDelay)) {
+  // 1. Button Detection
+  Button currentBtn = readButton();
+
+  if (currentBtn != lastButton && (millis() - lastDebounceTime > debounceDelay)) {
     lastDebounceTime = millis();
-    timerPaused = !timerPaused;
 
-    if (timerPaused) {
-      setPump(false);
-      Serial.println(F("[OVERRIDE] Timer Paused! Pump Stopped."));
-    } else {
-      stateStartTime = millis(); // Reset current timer phase
-      Serial.println(F("[OVERRIDE] Timer Resumed."));
+    // Trigger fixed duration run
+    if (currentBtn == BTN_SELECT && !isPumpRunning) {
+      isPumpRunning = true;
+      pumpStartTime = millis();
+      digitalWrite(PUMP_PIN, HIGH);
+      Serial.println(F("[TRIGGER] Select pressed: Pump running for 5s"));
     }
-    updateDisplay(0);
+    // Emergency Cutoff
+    else if (currentBtn == BTN_BACK && isPumpRunning) {
+      isPumpRunning = false;
+      digitalWrite(PUMP_PIN, LOW);
+      Serial.println(F("[ABORT] Back pressed: Pump stopped immediately"));
+      updateDisplay(0);
+    }
   }
-  lastBackState = backPressed;
+  lastButton = currentBtn;
 
-  // 2. Automatic Timer Logic (Runs when not paused)
-  if (!timerPaused) {
-    unsigned long currentElapsed = millis() - stateStartTime;
+  // 2. Non-blocking Timer Handling
+  if (isPumpRunning) {
+    unsigned long elapsed = millis() - pumpStartTime;
 
-    if (isPumpRunning) {
-      // Pump is currently running -> check if 3 seconds are up
-      if (currentElapsed >= PUMP_RUN_MS) {
-        setPump(false); // Switch to WAIT state
-        Serial.println(F("[TIMER] 3s Watering Complete -> Switched to WAIT"));
-      } else {
-        int secLeft = (int)((PUMP_RUN_MS - currentElapsed + 999) / 1000);
-        updateDisplay(secLeft);
-      }
+    if (elapsed >= RUN_DURATION_MS) {
+      // Time over -> auto stop
+      isPumpRunning = false;
+      digitalWrite(PUMP_PIN, LOW);
+      Serial.println(F("[TIMER COMPLETE] 5s finished: Pump auto-stopped"));
+      updateDisplay(0);
     } else {
-      // Pump is currently waiting -> check if 10 seconds are up
-      if (currentElapsed >= PUMP_WAIT_MS) {
-        setPump(true); // Switch to RUN state
-        Serial.println(F("[TIMER] 10s Wait Finished -> Switched to WATERING"));
-      } else {
-        int secLeft = (int)((PUMP_WAIT_MS - currentElapsed + 999) / 1000);
-        updateDisplay(secLeft);
-      }
+      // Calculate remaining whole seconds
+      int secondsRemaining = (int)((RUN_DURATION_MS - elapsed + 999) / 1000);
+      updateDisplay(secondsRemaining);
     }
   }
 }
