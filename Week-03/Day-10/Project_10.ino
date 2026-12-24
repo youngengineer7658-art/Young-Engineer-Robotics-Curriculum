@@ -1,56 +1,62 @@
-/*
-=========================================================
-   Day 10 | Practical-20: Motor Direction Reverser
-   Features:
-   - Alternates motor rotation (Clockwise & Anticlockwise)
-   - Prints current rotation direction on Serial Monitor
-=========================================================
-*/
+// ===================================================
+// Young Engineer | Day 10 | Project-10: Automatic Wiper
+// Version: 2026-12-23 19:30
+// ===================================================
+// Like a car's windscreen wiper:
+//   the motor turns FORWARD a little, then REVERSE a little,
+//   then waits, and repeats by itself.
+// Turn the knob to set the waiting time between wipes:
+//   knob left  = fast wiping (no wait)   -> heavy rain
+//   knob right = slow wiping (3 s wait)  -> light rain
+//
+// Connect the motor to the MOTOR1 connector.
+// Use the 9V adapter / battery and keep switch SW1 on VCC.
 
-#define M1    2
-#define M2    4
-#define M_EN  6
+#define MOTOR_EN   6    // enable pin (speed) for the motors
+#define MOTOR_IN1  2    // Motor 1 - input 1
+#define MOTOR_IN2  4    // Motor 1 - input 2
+#define POT_PIN    A7   // potentiometer (knob)
+
+int wipeTime = 600;        // time for one sweep in ms
 
 void setup() {
-  // Serial Communication Start (Baud Rate: 9600)
   Serial.begin(9600);
+  Serial.println("Day10_PR10 v2026-12-23 19:30");  // shows which code is loaded
+  Serial.println("=== AUTOMATIC WIPER ===  Knob = wait between wipes");
 
-  // Pin Modes
-  pinMode(M1, OUTPUT);
-  pinMode(M2, OUTPUT);
-  pinMode(M_EN, OUTPUT);
+  pinMode(MOTOR_EN,  OUTPUT);
+  pinMode(MOTOR_IN1, OUTPUT);
+  pinMode(MOTOR_IN2, OUTPUT);
 
-  // Enable Motor Driver Channel
-  digitalWrite(M_EN, HIGH);
-
-  Serial.println(F("===================================="));
-  Serial.println(F(" Practical-20: Motor Direction Test "));
-  Serial.println(F("===================================="));
-  delay(1000);
+  digitalWrite(MOTOR_EN, HIGH);    // turn the motor driver ON
 }
 
 void loop() {
-  // 1. Clockwise Direction (Forward)
-  digitalWrite(M1, LOW);
-  digitalWrite(M2, HIGH);
-  Serial.println(F("[MOTOR STATUS] Rotating: CLOCKWISE (Forward)"));
-  delay(3000);
+  // ----- Sweep one way (forward) -----
+  digitalWrite(MOTOR_IN1, HIGH);
+  digitalWrite(MOTOR_IN2, LOW);
+  delay(wipeTime);
 
-  // 2. Short Pause / Brake (Safety for Driver)
-  digitalWrite(M1, LOW);
-  digitalWrite(M2, LOW);
-  Serial.println(F("[MOTOR STATUS] Stopped"));
-  delay(500);
+  // Short stop before changing direction (protects the motor)
+  digitalWrite(MOTOR_IN1, LOW);
+  digitalWrite(MOTOR_IN2, LOW);
+  delay(100);
 
-  // 3. Anticlockwise Direction (Reverse)
-  digitalWrite(M1, HIGH);
-  digitalWrite(M2, LOW);
-  Serial.println(F("[MOTOR STATUS] Rotating: ANTICLOCKWISE (Reverse)"));
-  delay(3000);
+  // ----- Sweep back (reverse) -----
+  digitalWrite(MOTOR_IN1, LOW);
+  digitalWrite(MOTOR_IN2, HIGH);
+  delay(wipeTime);
 
-  // 4. Short Pause / Brake
-  digitalWrite(M1, LOW);
-  digitalWrite(M2, LOW);
-  Serial.println(F("[MOTOR STATUS] Stopped"));
-  delay(500);
+  // ----- Stop and wait -----
+  digitalWrite(MOTOR_IN1, LOW);
+  digitalWrite(MOTOR_IN2, LOW);
+
+  int potValue = analogRead(POT_PIN);              // knob: 0 to 1023
+  int waitTime = map(potValue, 0, 1023, 0, 3000);  // wait: 0 to 3 seconds
+
+  Serial.print("Wipe!   Next wipe after: ");
+  Serial.print(waitTime);
+  Serial.println(" ms");
+
+  delay(waitTime);
 }
