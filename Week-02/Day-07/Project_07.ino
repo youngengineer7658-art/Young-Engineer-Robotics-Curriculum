@@ -1,85 +1,93 @@
+// ===================================================
+// Young Engineer | Day 7 | Project-7: Mood Lamp
+// Version: 2026-12-23 18:36
+// ===================================================
+// Choose your MOOD with a button - the lamp shows a matching light:
+//   SELECT -> HAPPY : warm yellow light
+//   UP     -> CALM  : soft blue "breathing" light
+//   DOWN   -> PARTY : moving rainbow
+//   BACK   -> SLEEP : dim orange light that slowly fades OFF
+// Turn the knob to change the brightness.
+//
+// Button values on our board (pin A6):
+//   SELECT = 796,  UP = 862,  DOWN = 940,  BACK = 1023,  No button = 0
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN     11
-#define NUM_LEDS    8
-#define BUTTON_PIN  A6
-#define POT_PIN     A7
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
+#define BTN_PIN    A6   // all buttons are on pin A6
+#define POT_PIN    A7   // potentiometer is connected to pin A7
 
-Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-// Calibrated Range for UP Button (853 - 855)
-#define BTN_UP_MIN 845
-#define BTN_UP_MAX 865
-
-int colorIndex = 0;
-bool buttonPressed = false;
-int lastBrightness = -1;
-
-const char* colorNames[7] = {"Red", "Green", "Blue", "Yellow", "Purple", "Cyan", "White"};
-uint32_t colors[7];
+int  mood = 0;             // 0 = none, 1 = Happy, 2 = Calm, 3 = Party, 4 = Sleep
+int  breath = 0;           // brightness for the Calm "breathing" light
+int  breathStep = 3;       // +3 = getting brighter, -3 = getting dimmer
+long partyHue = 0;         // colour for the Party rainbow
+int  sleepLevel = 255;     // brightness for the Sleep fade
 
 void setup() {
   Serial.begin(9600);
-  strip.begin();
-  strip.clear();
-  strip.show();
+  Serial.println("Day07_PR07 v2026-12-23 18:36");  // shows which code is loaded
+  Serial.println("=== MOOD LAMP ===");
+  Serial.println("SELECT = Happy, UP = Calm, DOWN = Party, BACK = Sleep");
+  Serial.println("Knob = brightness");
 
-  colors[0] = strip.Color(255, 0, 0);     // Red
-  colors[1] = strip.Color(0, 255, 0);     // Green
-  colors[2] = strip.Color(0, 0, 255);     // Blue
-  colors[3] = strip.Color(255, 255, 0);   // Yellow
-  colors[4] = strip.Color(255, 0, 255);   // Purple
-  colors[5] = strip.Color(0, 255, 255);   // Cyan
-  colors[6] = strip.Color(255, 255, 255); // White
-
-  Serial.println(F("===== MOOD LAMP STARTED ====="));
-  Serial.println(F("Press UP Button to Cycle Colors | Rotate Pot to adjust Brightness"));
-}
-
-void updateLamp() {
-  int potValue = analogRead(POT_PIN);
-  int brightness = map(potValue, 0, 1023, 0, 255);
-
-  // Sirf tab update karega jab potentiometer ghoomega
-  if (abs(brightness - lastBrightness) > 2) {
-    lastBrightness = brightness;
-    strip.setBrightness(brightness);
-
-    for (int i = 0; i < NUM_LEDS; i++) {
-      strip.setPixelColor(i, colors[colorIndex]);
-    }
-    strip.show();
-  }
+  pixels.begin();            // start the RGB LEDs
 }
 
 void loop() {
-  updateLamp();
+  // ----- 1. Which mood button is pressed? -----
+  int value = analogRead(BTN_PIN);
+  int newMood = 0;
+  if      (value > 981) newMood = 4;   // BACK   -> Sleep
+  else if (value > 901) newMood = 3;   // DOWN   -> Party
+  else if (value > 829) newMood = 2;   // UP     -> Calm
+  else if (value > 600) newMood = 1;   // SELECT -> Happy
 
-  int value = analogRead(BUTTON_PIN);
-
-  // UP Button Detection (853 - 855)
-  if (value >= BTN_UP_MIN && value <= BTN_UP_MAX) {
-    if (!buttonPressed) {
-      colorIndex++;
-      if (colorIndex >= 7) colorIndex = 0;
-
-      // Force instant color update
-      strip.setBrightness(lastBrightness);
-      for (int i = 0; i < NUM_LEDS; i++) {
-        strip.setPixelColor(i, colors[colorIndex]);
-      }
-      strip.show();
-
-      Serial.print(F("Raw: "));
-      Serial.print(value);
-      Serial.print(F(" | Color: "));
-      Serial.println(colorNames[colorIndex]);
-
-      buttonPressed = true;
-    }
-  } else {
-    buttonPressed = false;
+  if (newMood != 0 && newMood != mood) {
+    mood = newMood;
+    if (mood == 1) Serial.println("Mood: HAPPY");
+    if (mood == 2) Serial.println("Mood: CALM");
+    if (mood == 3) Serial.println("Mood: PARTY");
+    if (mood == 4) { Serial.println("Mood: SLEEP"); sleepLevel = 255; }
   }
 
+  // ----- 2. Knob sets the brightness (5 to 100, safe for the board) -----
+  int potValue = analogRead(POT_PIN);
+  pixels.setBrightness(map(potValue, 0, 1023, 5, 100));
+
+  // ----- 3. Show the light for the mood -----
+  if (mood == 1) {
+    // HAPPY: warm yellow
+    pixels.fill(pixels.Color(255, 160, 0));
+  }
+  else if (mood == 2) {
+    // CALM: blue light that slowly gets brighter and dimmer
+    breath = breath + breathStep;
+    if (breath >= 255) { breath = 255; breathStep = -3; }
+    if (breath <= 10)  { breath = 10;  breathStep =  3; }
+    pixels.fill(pixels.Color(0, breath / 3, breath));
+  }
+  else if (mood == 3) {
+    // PARTY: moving rainbow
+    for (int i = 0; i < NUMPIXELS; i++) {
+      long hue = partyHue + (i * 65536L / NUMPIXELS);
+      pixels.setPixelColor(i, pixels.gamma32(pixels.ColorHSV(hue)));
+    }
+    partyHue = partyHue + 400;
+    if (partyHue >= 65536) partyHue = partyHue - 65536;
+  }
+  else if (mood == 4) {
+    // SLEEP: dim orange that fades to OFF in about 5 seconds
+    if (sleepLevel > 0) sleepLevel = sleepLevel - 1;
+    pixels.fill(pixels.Color(sleepLevel, sleepLevel / 4, 0));
+  }
+  else {
+    pixels.clear();          // no mood chosen yet
+  }
+
+  pixels.show();
   delay(20);
 }
