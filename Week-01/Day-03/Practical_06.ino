@@ -1,73 +1,51 @@
+// ===================================================
+// Young Engineer | Day 3 | Practical-6: Button controlling LED
+// Version: 2026-12-23 17:54
+// ===================================================
+// Hold the SELECT button  -> LED ON
+// Release the button      -> LED OFF
+//
+// Button values on our board (pin A6):
+//   SELECT = 796,  UP = 862,  DOWN = 940,  BACK = 1023,  No button = 0
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN     11
-#define NUMPIXELS   8
-#define BUTTON_PIN  A6
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
+#define BTN_PIN    A6   // all buttons are on pin A6
 
 Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-// Calibrated Ranges (Aapke board ke mutabiq)
-#define BTN_SELECT_MIN 920
-#define BTN_SELECT_MAX 945
-#define BTN_UP_MIN     845
-#define BTN_UP_MAX     865
-#define BTN_DOWN_MIN   780
-#define BTN_DOWN_MAX   800
-#define BTN_BACK_MIN   725
-#define BTN_BACK_MAX   745
-
-enum Button { BTN_NONE, BTN_SELECT, BTN_UP, BTN_DOWN, BTN_BACK };
-
-bool ledState = false;
-bool lastButtonState = false;
-unsigned long lastDebounceTime = 0;
-const unsigned long debounceDelay = 200;
-
-Button readKeypad() {
-  int val = analogRead(BUTTON_PIN);
-  if (val >= BTN_SELECT_MIN && val <= BTN_SELECT_MAX) return BTN_SELECT;
-  if (val >= BTN_UP_MIN     && val <= BTN_UP_MAX)     return BTN_UP;
-  if (val >= BTN_DOWN_MIN   && val <= BTN_DOWN_MAX)   return BTN_DOWN;
-  if (val >= BTN_BACK_MIN   && val <= BTN_BACK_MAX)   return BTN_BACK;
-  return BTN_NONE;
-}
+bool ledIsOn = false;   // remembers if the LED is ON or OFF
 
 void setup() {
   Serial.begin(9600);
-  pixels.begin();
-  pixels.setBrightness(80);
-  pixels.clear();
-  pixels.show();
-  Serial.println(F("Button Controlled NeoPixel Initialized"));
+  Serial.println("Day03_P06 v2026-12-23 17:54");  // shows which code is loaded
+  Serial.println("Hold SELECT to turn the LED ON");
+
+  pixels.begin();            // start the RGB LEDs
+  pixels.setBrightness(50);  // keep brightness low (safe for the board)
 }
 
 void loop() {
-  Button currentBtn = readKeypad();
-  bool buttonPressed = (currentBtn != BTN_NONE);
+  int value = analogRead(BTN_PIN);   // read the buttons (0 to 1023)
 
-  // Edge detection with non-blocking debounce
-  if (buttonPressed && !lastButtonState && (millis() - lastDebounceTime > debounceDelay)) {
-    lastDebounceTime = millis();
-
-    // SELECT button dabane par LED toggle hogi
-    if (currentBtn == BTN_SELECT) {
-      ledState = !ledState;
-
-      Serial.print(F("Button: SELECT | Raw ADC: "));
-      Serial.print(analogRead(BUTTON_PIN));
-      Serial.print(F(" | LED State: "));
-      Serial.println(ledState ? F("ON (RED)") : F("OFF"));
-
-      if (ledState) {
-        for (int i = 0; i < NUMPIXELS; i++) {
-          pixels.setPixelColor(i, pixels.Color(255, 0, 0)); // RED
-        }
-      } else {
-        pixels.clear();
-      }
+  // SELECT button gives a value between 600 and 829
+  if (value > 600 && value <= 829) {
+    if (ledIsOn == false) {          // LED was OFF, now turn it ON
+      pixels.setPixelColor(0, pixels.Color(255, 0, 0));  // LED 0 Red
       pixels.show();
+      Serial.print("LED ON   (button value: ");
+      Serial.print(value);
+      Serial.println(")");
+      ledIsOn = true;
+    }
+  } else {
+    if (ledIsOn == true) {           // LED was ON, now turn it OFF
+      pixels.clear();
+      pixels.show();
+      Serial.println("LED OFF");
+      ledIsOn = false;
     }
   }
-
-  lastButtonState = buttonPressed;
 }
