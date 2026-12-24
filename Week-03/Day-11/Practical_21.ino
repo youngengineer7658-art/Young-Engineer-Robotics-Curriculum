@@ -1,46 +1,55 @@
-// Practical : Motor Speed Control with PWM
+// ===================================================
+// Young Engineer | Day 11 | Practical-21: Control motor speed with PWM
+// Version: 2026-12-23 19:47
+// ===================================================
+// PWM = switching the motor ON and OFF very fast.
+// More ON time = more speed.
+//   analogWrite(pin, 0)   -> always OFF  (speed 0%)
+//   analogWrite(pin, 127) -> half ON     (speed ~50%)
+//   analogWrite(pin, 255) -> always ON   (speed 100%)
+//
+// The EN pin (D6) of the L293D controls the speed.
+// Turn the knob to change the motor speed.
+//
+// Connect the motor to the MOTOR1 connector.
+// Use the 9V adapter / battery and keep switch SW1 on VCC.
 
-#define M1     2
-#define M2     4
-#define M_EN   6      // PWM capable pin (Nano par D6 PWM support karta hai)
-#define POT_PIN A7
+#define MOTOR_EN   6    // enable pin (speed) - a PWM pin
+#define MOTOR_IN1  2    // Motor 1 - input 1
+#define MOTOR_IN2  4    // Motor 1 - input 2
+#define POT_PIN    A7   // potentiometer (knob)
 
-int lastSpeed = -1;
-const int THRESHOLD = 5;
+int lastSpeed = -1;        // last speed we printed
 
 void setup() {
   Serial.begin(9600);
+  Serial.println("Day11_P21 v2026-12-23 19:47");  // shows which code is loaded
+  Serial.println("Turn the knob to change the motor speed...");
 
-  pinMode(M1, OUTPUT);
-  pinMode(M2, OUTPUT);
-  pinMode(M_EN, OUTPUT);
+  pinMode(MOTOR_EN,  OUTPUT);
+  pinMode(MOTOR_IN1, OUTPUT);
+  pinMode(MOTOR_IN2, OUTPUT);
 
-  // Motor direction fix kar do (Forward)
-  digitalWrite(M1, HIGH);
-  digitalWrite(M2, LOW);
-
-  Serial.println("===== MOTOR SPEED CONTROL (PWM) STARTED =====");
+  // Direction: forward
+  digitalWrite(MOTOR_IN1, HIGH);
+  digitalWrite(MOTOR_IN2, LOW);
 }
 
 void loop() {
+  int potValue = analogRead(POT_PIN);           // knob: 0 to 1023
+  int speed = map(potValue, 0, 1023, 0, 255);   // PWM: 0 to 255
 
-  int potValue = analogRead(POT_PIN);
+  analogWrite(MOTOR_EN, speed);                 // set the motor speed
 
-  // 0-1023 ko PWM range 0-255 mein convert karo
-  int speed = map(potValue, 0, 1023, 0, 255);
-
-  // PWM speed apply karo enable pin par
-  analogWrite(M_EN, speed);
-
-  // Sirf tab print karo jab speed meaningfully change ho
-  if (abs(speed - lastSpeed) > THRESHOLD) {
-    Serial.print("Pot Raw: ");
-    Serial.print(potValue);
-    Serial.print(" | Motor Speed (PWM): ");
-    Serial.println(speed);
-
+  // Print only when the speed really changes
+  if (abs(speed - lastSpeed) > 5) {
+    Serial.print("Speed: ");
+    Serial.print(speed);
+    Serial.print(" / 255   (");
+    Serial.print(map(speed, 0, 255, 0, 100));   // speed in %
+    Serial.println(" %)");
     lastSpeed = speed;
   }
 
-  delay(10);
+  delay(20);
 }
