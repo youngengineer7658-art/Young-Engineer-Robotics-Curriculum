@@ -1,6 +1,6 @@
 // ===================================================
 // Young Engineer | Day 3 | Project-3: Smart Toggle Switch
-// Version: 2026-12-23 17:55
+// Version: 2026-12-24 14:42
 // ===================================================
 // Press SELECT once   -> Light ON
 // Press SELECT again  -> Light OFF
@@ -18,11 +18,11 @@
 Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
 bool lightIsOn  = false;   // remembers if the light is ON or OFF
-bool wasPressed = false;   // remembers if SELECT is already being held
+bool wasPressed = false;   // remembers if ANY button is already being held
 
 void setup() {
   Serial.begin(9600);
-  Serial.println("Day03_PR03 v2026-12-23 17:55");  // shows which code is loaded
+  Serial.println("Day03_PR03 v2026-12-24 14:42");  // shows which code is loaded
   Serial.println("Press SELECT to switch the light ON/OFF");
 
   pixels.begin();            // start the RGB LEDs
@@ -33,25 +33,31 @@ void setup() {
 
 void loop() {
   int value = analogRead(BTN_PIN);   // read the buttons (0 to 1023)
+  bool anyPressed = (value > 600);   // is any button pressed?
 
-  // SELECT button gives a value between 600 and 829
-  bool selectPressed = (value > 600 && value <= 829);
+  // A button has just been pressed
+  if (anyPressed == true && wasPressed == false) {
 
-  // Do something only at the moment SELECT is pressed (not while holding)
-  if (selectPressed == true && wasPressed == false) {
-    lightIsOn = !lightIsOn;          // flip: ON becomes OFF, OFF becomes ON
+    // Wait a moment and read again.
+    // While a button is being pressed, the value passes through other
+    // numbers for a very short time - the second reading is the correct one.
+    delay(30);
+    value = analogRead(BTN_PIN);
 
-    if (lightIsOn == true) {
-      pixels.fill(pixels.Color(255, 255, 255));  // all LEDs White
-      Serial.println("Light ON");
-    } else {
-      pixels.clear();                            // all LEDs OFF
-      Serial.println("Light OFF");
+    // Only SELECT changes the light
+    if (value > 600 && value <= 829) {
+      lightIsOn = !lightIsOn;          // flip: ON becomes OFF, OFF becomes ON
+
+      if (lightIsOn == true) {
+        pixels.fill(pixels.Color(255, 255, 255));  // all LEDs White
+        Serial.println("Light ON");
+      } else {
+        pixels.clear();                            // all LEDs OFF
+        Serial.println("Light OFF");
+      }
+      pixels.show();
     }
-    pixels.show();
-
-    delay(50);                       // small wait so one press counts once
   }
 
-  wasPressed = selectPressed;        // remember the button for next time
+  wasPressed = anyPressed;           // remember the button for next time
 }
