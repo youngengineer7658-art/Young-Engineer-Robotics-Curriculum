@@ -1,56 +1,66 @@
+// ===================================================
+// Young Engineer | Day 4 | Practical-8: Counter with button press
+// Version: 2026-12-23 17:59
+// ===================================================
+// SELECT -> count goes up by 1 (one more LED turns ON)
+// BACK   -> count goes back to 0 (all LEDs OFF)
+// The count is shown on the LEDs and in the Serial Monitor.
+//
+// Button values on our board (pin A6):
+//   SELECT = 796,  UP = 862,  DOWN = 940,  BACK = 1023,  No button = 0
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN    11
-#define LED_COUNT  8
-#define BTN        A6
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
+#define BTN_PIN    A6   // all buttons are on pin A6
 
-Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-// Calibrated Range for SELECT Button (931 - 932)
-#define BTN_SELECT_MIN 920
-#define BTN_SELECT_MAX 945
-
-int count = 0;
-bool lastButtonState = false;
-unsigned long lastDebounceTime = 0;
-const unsigned long debounceDelay = 200;
+int count = 0;             // our counter starts at 0
+bool wasPressed = false;   // remembers if a button is already being held
 
 void setup() {
   Serial.begin(9600);
-  strip.begin();
-  strip.clear();
-  strip.show();
-  Serial.println(F("NeoPixel Step Counter Ready"));
+  Serial.println("Day04_P08 v2026-12-23 17:59");  // shows which code is loaded
+  Serial.println("SELECT = +1,  BACK = reset");
+  Serial.println("Count: 0");
+
+  pixels.begin();            // start the RGB LEDs
+  pixels.setBrightness(50);  // keep brightness low (safe for the board)
+  pixels.clear();
+  pixels.show();
 }
 
 void loop() {
-  int value = analogRead(BTN);
+  int value = analogRead(BTN_PIN);   // read the buttons (0 to 1023)
+  bool anyPressed = (value > 600);   // is any button pressed?
 
-  // Exact SELECT detection
-  bool selectPressed = (value >= BTN_SELECT_MIN && value <= BTN_SELECT_MAX);
+  // Do something only at the moment a button is pressed
+  if (anyPressed == true && wasPressed == false) {
 
-  // Clean single-press detection
-  if (selectPressed && !lastButtonState && (millis() - lastDebounceTime > debounceDelay)) {
-    lastDebounceTime = millis();
-
-    count++;
-    if (count > LED_COUNT) {
-      count = 0; // Reset after all 8 LEDs are lit
+    if (value > 981) {               // BACK -> reset
+      count = 0;
+    }
+    else if (value <= 829) {         // SELECT -> add 1
+      count = count + 1;
+      if (count > 8) {               // only 8 LEDs, so start again
+        count = 0;
+      }
     }
 
-    Serial.print(F("SELECT Pressed (Raw: "));
-    Serial.print(value);
-    Serial.print(F(") -> Count: "));
+    Serial.print("Count: ");
     Serial.println(count);
 
-    strip.clear();
-
-    // Turn ON LEDs sequentially up to current count
+    // Show the count on the LEDs: turn ON 'count' number of LEDs
+    pixels.clear();
     for (int i = 0; i < count; i++) {
-      strip.setPixelColor(i, strip.Color(0, 255, 0)); // GREEN
+      pixels.setPixelColor(i, pixels.Color(0, 255, 0));  // Green
     }
-    strip.show();
+    pixels.show();
+
+    delay(50);                       // small wait so one press counts once
   }
 
-  lastButtonState = selectPressed;
+  wasPressed = anyPressed;           // remember the button for next time
 }
