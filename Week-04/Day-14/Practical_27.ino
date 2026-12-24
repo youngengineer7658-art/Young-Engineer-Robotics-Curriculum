@@ -1,75 +1,90 @@
-// AUTO-BOTIX Robot Car
-// Practical-28 : Forward / Backward Test with Serial Monitor
+// ===================================================
+// Young Engineer | Day 14 | Practical-27: Forward/back test
+// Version: 2026-12-24 00:32
+// ===================================================
+// Now both motors work together to move the CAR:
+//
+//   Car        Left motor   Right motor
+//   FORWARD    forward      forward
+//   BACK       reverse      reverse
+//   STOP       stop         stop
+//
+// Put the car on the FLOOR (with free space in front and behind).
+// Press SELECT: the car goes FORWARD 1.5 s, stops, then goes BACK 1.5 s.
+//
+// LEFT motor  -> MOTOR1 connector
+// RIGHT motor -> MOTOR2 connector
+// Use the 9V adapter / battery and keep switch SW1 on VCC.
+//
+// Button values on our board (pin A6):
+//   SELECT = 796,  UP = 862,  DOWN = 940,  BACK = 1023,  No button = 0
 
-#define M11 2
-#define M12 4
-#define MFN 6
-#define M21 7
-#define M22 8
+#include <Adafruit_NeoPixel.h>
 
-void setup()
-{
+#define MOTOR_EN   6    // enable pin for both motors
+#define LEFT_IN1   2    // Left motor  (MOTOR1) - input 1
+#define LEFT_IN2   4    // Left motor  (MOTOR1) - input 2
+#define RIGHT_IN1  7    // Right motor (MOTOR2) - input 1
+#define RIGHT_IN2  8    // Right motor (MOTOR2) - input 2
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
+#define BTN_PIN    A6   // all buttons are on pin A6
+
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
+
+void setup() {
   Serial.begin(9600);
+  Serial.println("Day14_P27 v2026-12-24 00:32");  // shows which code is loaded
+  Serial.println("Put the car on the floor and press SELECT");
 
-  pinMode(M11, OUTPUT);
-  pinMode(M12, OUTPUT);
-  pinMode(M21, OUTPUT);
-  pinMode(M22, OUTPUT);
-  pinMode(MFN, OUTPUT);
+  pinMode(MOTOR_EN,  OUTPUT);
+  pinMode(LEFT_IN1,  OUTPUT);
+  pinMode(LEFT_IN2,  OUTPUT);
+  pinMode(RIGHT_IN1, OUTPUT);
+  pinMode(RIGHT_IN2, OUTPUT);
+  digitalWrite(MOTOR_EN, HIGH);    // driver ON
 
-  digitalWrite(MFN, HIGH);
-
-  Serial.println("===== FORWARD / BACKWARD MOTOR TEST =====");
+  pixels.begin();                  // start the RGB LEDs
+  pixels.setBrightness(50);        // keep brightness low (safe for the board)
+  pixels.clear();
+  pixels.show();
 }
 
-void moveForward()
-{
-  Serial.println("FORWARD");
+void loop() {
+  int value = analogRead(BTN_PIN);   // read the buttons (0 to 1023)
 
-  // Left Motor Forward
-  digitalWrite(M11, HIGH);
-  digitalWrite(M12, LOW);
+  if (value > 600 && value <= 829) { // SELECT -> start the test
+    delay(1000);                     // 1 second to take your hand away
 
-  // Right Motor Forward
-  digitalWrite(M21, HIGH);
-  digitalWrite(M22, LOW);
-}
+    // ----- FORWARD: both motors forward -----
+    Serial.println("Car: FORWARD");
+    pixels.fill(pixels.Color(0, 255, 0));      // Green
+    pixels.show();
+    digitalWrite(LEFT_IN1, HIGH);  digitalWrite(LEFT_IN2, LOW);
+    digitalWrite(RIGHT_IN1, HIGH); digitalWrite(RIGHT_IN2, LOW);
+    delay(1500);
 
-void moveBackward()
-{
-  Serial.println("BACKWARD");
+    // ----- STOP -----
+    Serial.println("Car: STOP");
+    pixels.fill(pixels.Color(255, 0, 0));      // Red
+    pixels.show();
+    digitalWrite(LEFT_IN1, LOW);   digitalWrite(LEFT_IN2, LOW);
+    digitalWrite(RIGHT_IN1, LOW);  digitalWrite(RIGHT_IN2, LOW);
+    delay(1000);
 
-  // Left Motor Reverse
-  digitalWrite(M11, LOW);
-  digitalWrite(M12, HIGH);
+    // ----- BACK: both motors reverse -----
+    Serial.println("Car: BACK");
+    pixels.fill(pixels.Color(0, 0, 255));      // Blue
+    pixels.show();
+    digitalWrite(LEFT_IN1, LOW);   digitalWrite(LEFT_IN2, HIGH);
+    digitalWrite(RIGHT_IN1, LOW);  digitalWrite(RIGHT_IN2, HIGH);
+    delay(1500);
 
-  // Right Motor Reverse
-  digitalWrite(M21, LOW);
-  digitalWrite(M22, HIGH);
-}
-
-void stopMotor()
-{
-  Serial.println("STOP");
-
-  digitalWrite(M11, LOW);
-  digitalWrite(M12, LOW);
-
-  digitalWrite(M21, LOW);
-  digitalWrite(M22, LOW);
-}
-
-void loop()
-{
-  moveForward();
-  delay(3000);
-
-  stopMotor();
-  delay(1000);
-
-  moveBackward();
-  delay(3000);
-
-  stopMotor();
-  delay(1000);
+    // ----- STOP -----
+    Serial.println("Car: STOP  (test done - press SELECT again)");
+    pixels.clear();
+    pixels.show();
+    digitalWrite(LEFT_IN1, LOW);   digitalWrite(LEFT_IN2, LOW);
+    digitalWrite(RIGHT_IN1, LOW);  digitalWrite(RIGHT_IN2, LOW);
+  }
 }
