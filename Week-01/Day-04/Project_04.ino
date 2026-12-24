@@ -1,134 +1,140 @@
+// ===================================================
+// Young Engineer | Day 4 | Project-4: Mini Voting Machine (3 parties)
+// Version: 2026-12-23 18:07
+// ===================================================
+// SELECT          -> 1 vote for BJP  (Saffron)
+// UP              -> 1 vote for SP   (Red)
+// DOWN            -> 1 vote for BSP  (Blue)
+// BACK short press -> show the result (winner's colour on all LEDs)
+// BACK hold 2 sec  -> reset all votes to 0 (Green blinks 3 times)
+//
+// Button values on our board (pin A6):
+//   SELECT = 796,  UP = 862,  DOWN = 940,  BACK = 1023,  No button = 0
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN   11
-#define LED_COUNT 8
-#define BTN       A6
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
+#define BTN_PIN    A6   // all buttons are on pin A6
 
-Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-// Calibrated Ranges (Aapke Board ka Exact Data)
-#define BTN_SELECT_MIN 920
-#define BTN_SELECT_MAX 945
-#define BTN_UP_MIN     845
-#define BTN_UP_MAX     865
-#define BTN_DOWN_MIN   780
-#define BTN_DOWN_MAX   800
-#define BTN_BACK_MIN   725
-#define BTN_BACK_MAX   745
-
-int voteA = 0;
-int voteB = 0;
-int voteC = 0;
-
-void showColor(uint32_t color) {
-  strip.clear();
-  for (int i = 0; i < LED_COUNT; i++) {
-    strip.setPixelColor(i, color);
-  }
-  strip.show();
-  delay(300);
-
-  strip.clear();
-  strip.show();
-}
-
-void celebrateResult(uint32_t winColor) {
-  // 3 baar winner color blink karega
-  for (int j = 0; j < 3; j++) {
-    for (int i = 0; i < LED_COUNT; i++) {
-      strip.setPixelColor(i, winColor);
-    }
-    strip.show();
-    delay(250);
-
-    strip.clear();
-    strip.show();
-    delay(150);
-  }
-}
+int bjpVotes = 0;          // votes for BJP
+int spVotes  = 0;          // votes for SP
+int bspVotes = 0;          // votes for BSP
+bool wasPressed = false;   // remembers if a button is already being held
 
 void setup() {
   Serial.begin(9600);
-  strip.begin();
-  strip.clear();
-  strip.show();
+  Serial.println("Day04_PR04 v2026-12-23 18:07");  // shows which code is loaded
+  Serial.println("=== MINI VOTING MACHINE ===");
+  Serial.println("SELECT = BJP,  UP = SP,  DOWN = BSP");
+  Serial.println("BACK = Result,  Hold BACK 2 sec = Reset");
 
-  Serial.println(F("=================================="));
-  Serial.println(F("       MINI VOTING MACHINE        "));
-  Serial.println(F(" UP     : Candidate A (RED)       "));
-  Serial.println(F(" DOWN   : Candidate B (GREEN)     "));
-  Serial.println(F(" BACK   : Candidate C (BLUE)      "));
-  Serial.println(F(" SELECT : Show Final Result       "));
-  Serial.println(F("=================================="));
+  pixels.begin();            // start the RGB LEDs
+  pixels.setBrightness(50);  // keep brightness low (safe for the board)
+  pixels.clear();
+  pixels.show();
 }
 
 void loop() {
-  int value = analogRead(BTN);
+  int value = analogRead(BTN_PIN);   // read the buttons (0 to 1023)
+  bool anyPressed = (value > 600);   // is any button pressed?
 
-  // ---------------- Candidate A (UP: 853 - 855) ----------------
-  if (value >= BTN_UP_MIN && value <= BTN_UP_MAX) {
-    voteA++;
-    Serial.print(F("Vote Cast -> Candidate A | Total: "));
-    Serial.println(voteA);
+  // Do something only at the moment a button is pressed
+  if (anyPressed == true && wasPressed == false) {
 
-    showColor(strip.Color(255, 0, 0)); // RED Flash
+    if (value > 981) {                         // BACK button
+      // Count how long BACK is held (in steps of 10 ms)
+      int holdTime = 0;
+      while (analogRead(BTN_PIN) > 981 && holdTime < 2000) {
+        delay(10);
+        holdTime = holdTime + 10;
+      }
 
-    while (analogRead(BTN) > 100);
-    delay(150);
-  }
+      if (holdTime >= 2000) {
+        // ----- Held for 2 seconds -> RESET -----
+        bjpVotes = 0;
+        spVotes  = 0;
+        bspVotes = 0;
+        Serial.println("All votes reset to 0");
 
-  // ---------------- Candidate B (DOWN: 789 - 790) ----------------
-  else if (value >= BTN_DOWN_MIN && value <= BTN_DOWN_MAX) {
-    voteB++;
-    Serial.print(F("Vote Cast -> Candidate B | Total: "));
-    Serial.println(voteB);
+        for (int i = 0; i < 3; i++) {          // Green blinks 3 times
+          pixels.fill(pixels.Color(0, 255, 0));
+          pixels.show();
+          delay(200);
+          pixels.clear();
+          pixels.show();
+          delay(200);
+        }
 
-    showColor(strip.Color(0, 255, 0)); // GREEN Flash
+        // Wait until BACK is released
+        while (analogRead(BTN_PIN) > 600) {
+          delay(10);
+        }
+      }
+      else {
+        // ----- Short press -> show RESULT -----
+        Serial.print("RESULT ->  BJP: ");
+        Serial.print(bjpVotes);
+        Serial.print("   SP: ");
+        Serial.print(spVotes);
+        Serial.print("   BSP: ");
+        Serial.println(bspVotes);
 
-    while (analogRead(BTN) > 100);
-    delay(150);
-  }
-
-  // ---------------- Candidate C (BACK: 733 - 734) ----------------
-  else if (value >= BTN_BACK_MIN && value <= BTN_BACK_MAX) {
-    voteC++;
-    Serial.print(F("Vote Cast -> Candidate C | Total: "));
-    Serial.println(voteC);
-
-    showColor(strip.Color(0, 0, 255)); // BLUE Flash
-
-    while (analogRead(BTN) > 100);
-    delay(150);
-  }
-
-  // ---------------- Declare Result (SELECT: 931 - 932) ----------------
-  else if (value >= BTN_SELECT_MIN && value <= BTN_SELECT_MAX) {
-    Serial.println();
-    Serial.println(F("========== FINAL RESULT =========="));
-    Serial.print(F("Candidate A (RED)   : ")); Serial.println(voteA);
-    Serial.print(F("Candidate B (GREEN) : ")); Serial.println(voteB);
-    Serial.print(F("Candidate C (BLUE)  : ")); Serial.println(voteC);
-    Serial.println(F("----------------------------------"));
-
-    if (voteA > voteB && voteA > voteC) {
-      Serial.println(F("WINNER : Candidate A (RED)"));
-      celebrateResult(strip.Color(255, 0, 0));
-    } 
-    else if (voteB > voteA && voteB > voteC) {
-      Serial.println(F("WINNER : Candidate B (GREEN)"));
-      celebrateResult(strip.Color(0, 255, 0));
-    } 
-    else if (voteC > voteA && voteC > voteB) {
-      Serial.println(F("WINNER : Candidate C (BLUE)"));
-      celebrateResult(strip.Color(0, 0, 255));
-    } 
-    else {
-      Serial.println(F("RESULT : TIE / DRAW"));
-      celebrateResult(strip.Color(255, 255, 255)); // White on Tie
+        if (bjpVotes > spVotes && bjpVotes > bspVotes) {
+          Serial.println("Winner: BJP!");
+          pixels.fill(pixels.Color(255, 80, 0));     // all Saffron
+        }
+        else if (spVotes > bjpVotes && spVotes > bspVotes) {
+          Serial.println("Winner: SP!");
+          pixels.fill(pixels.Color(255, 0, 0));      // all Red
+        }
+        else if (bspVotes > bjpVotes && bspVotes > spVotes) {
+          Serial.println("Winner: BSP!");
+          pixels.fill(pixels.Color(0, 0, 255));      // all Blue
+        }
+        else {
+          Serial.println("It's a TIE!");
+          pixels.fill(pixels.Color(255, 255, 255));  // all White
+        }
+        pixels.show();
+        delay(2000);                                 // show result for 2 seconds
+        pixels.clear();
+        pixels.show();
+      }
     }
-    Serial.println(F("=================================="));
+    else {
+      // One of the 3 vote buttons
+      if (value > 901) {                       // DOWN -> BSP
+        bspVotes = bspVotes + 1;
+        Serial.print("Vote for BSP!   ");
+        pixels.fill(pixels.Color(0, 0, 255));      // flash Blue
+      }
+      else if (value > 829) {                  // UP -> SP
+        spVotes = spVotes + 1;
+        Serial.print("Vote for SP!    ");
+        pixels.fill(pixels.Color(255, 0, 0));      // flash Red
+      }
+      else {                                   // SELECT -> BJP
+        bjpVotes = bjpVotes + 1;
+        Serial.print("Vote for BJP!   ");
+        pixels.fill(pixels.Color(255, 80, 0));     // flash Saffron
+      }
 
-    while (analogRead(BTN) > 100);
-    delay(150);
+      Serial.print("BJP: ");
+      Serial.print(bjpVotes);
+      Serial.print("   SP: ");
+      Serial.print(spVotes);
+      Serial.print("   BSP: ");
+      Serial.println(bspVotes);
+
+      pixels.show();
+      delay(300);                              // flash for 0.3 second
+      pixels.clear();
+      pixels.show();
+    }
   }
+
+  wasPressed = anyPressed;           // remember the button for next time
 }
