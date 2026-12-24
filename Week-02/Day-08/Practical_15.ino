@@ -1,57 +1,56 @@
+// ===================================================
+// Young Engineer | Day 8 | Practical-15: Traffic light code
+// Version: 2026-12-23 18:38
+// ===================================================
+// We use 3 LEDs as a traffic light:
+//   LED 0 = RED     (STOP)
+//   LED 1 = YELLOW  (GET READY)
+//   LED 2 = GREEN   (GO)
+//
+// Sequence:  RED 5 s  ->  GREEN 5 s  ->  YELLOW 2 s  ->  back to RED
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN   11
-#define NUM_LEDS  8
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
 
-Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
+#define RED_LED     0   // LED number for red
+#define YELLOW_LED  1   // LED number for yellow
+#define GREEN_LED   2   // LED number for green
 
-void redLight() {
-  strip.clear();
-  strip.setPixelColor(0, strip.Color(255, 0, 0));     // LED1 = Red
-  strip.show();
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-  Serial.println("RED - STOP");
-}
-
-void greenLight() {
-  strip.clear();
-  strip.setPixelColor(2, strip.Color(0, 255, 0));     // LED3 = Green
-  strip.show();
-
-  Serial.println("GREEN - GO");
-}
-
-void yellowLight() {
-  strip.clear();
-  strip.setPixelColor(1, strip.Color(255, 180, 0));   // LED2 = Yellow
-  strip.show();
-
-  Serial.println("YELLOW - READY/CAUTION");
-}
+int redTime    = 5000;   // time for RED    in ms (5 seconds)
+int greenTime  = 5000;   // time for GREEN  in ms (5 seconds)
+int yellowTime = 2000;   // time for YELLOW in ms (2 seconds)
 
 void setup() {
   Serial.begin(9600);
-  strip.begin();
-  strip.setBrightness(80);
-  strip.clear();
-  strip.show();
+  Serial.println("Day08_P15 v2026-12-23 18:38");  // shows which code is loaded
 
-  Serial.println("===== TRAFFIC LIGHT STARTED =====");
+  pixels.begin();            // start the RGB LEDs
+  pixels.setBrightness(50);  // keep brightness low (safe for the board)
 }
 
 void loop() {
+  // ----- RED : STOP -----
+  pixels.clear();
+  pixels.setPixelColor(RED_LED, pixels.Color(255, 0, 0));
+  pixels.show();
+  Serial.println("RED    - STOP");
+  delay(redTime);
 
-  // 🔴 RED - Stop
-  redLight();
-  delay(3000);
+  // ----- GREEN : GO -----
+  pixels.clear();
+  pixels.setPixelColor(GREEN_LED, pixels.Color(0, 255, 0));
+  pixels.show();
+  Serial.println("GREEN  - GO");
+  delay(greenTime);
 
-  // 🟢 GREEN - Go
-  greenLight();
-  delay(3000);
-
-  // 🟡 YELLOW - Caution (before switching back to red)
-  yellowLight();
-  delay(1000);
-
-  // Cycle repeats automatically
+  // ----- YELLOW : GET READY TO STOP -----
+  pixels.clear();
+  pixels.setPixelColor(YELLOW_LED, pixels.Color(255, 150, 0));
+  pixels.show();
+  Serial.println("YELLOW - GET READY TO STOP");
+  delay(yellowTime);
 }
