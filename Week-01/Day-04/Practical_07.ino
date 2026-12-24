@@ -1,129 +1,68 @@
+// ===================================================
+// Young Engineer | Day 4 | Practical-7: Multiple buttons with RGB LEDs
+// Version: 2026-12-23 17:57
+// ===================================================
+// Each button turns ON a different LED in a different colour:
+//   SELECT -> LED 0 Red
+//   UP     -> LED 1 Green
+//   DOWN   -> LED 2 Blue
+//   BACK   -> LED 3 Yellow
+//
+// Button values on our board (pin A6):
+//   SELECT = 796,  UP = 862,  DOWN = 940,  BACK = 1023,  No button = 0
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN   11
-#define LED_COUNT 8
-#define BTN       A6
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
+#define BTN_PIN    A6   // all buttons are on pin A6
 
-Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-// Calibrated ADC Ranges (Aapke Board ka Data)
-#define BTN_SELECT_MIN 920
-#define BTN_SELECT_MAX 945
-#define BTN_UP_MIN     845
-#define BTN_UP_MAX     865
-#define BTN_DOWN_MIN   780
-#define BTN_DOWN_MAX   800
-#define BTN_BACK_MIN   725
-#define BTN_BACK_MAX   745
-
-enum ButtonState {
-  STATE_NONE,
-  STATE_UP_RED,
-  STATE_DOWN_GREEN,
-  STATE_BACK_BLUE,
-  STATE_SELECT_WHITE
-};
-
-ButtonState lastState = STATE_NONE;
-ButtonState candidateState = STATE_NONE;
-unsigned long candidateStartTime = 0;
-const unsigned long DEBOUNCE_DELAY = 150;
-
-int readAveraged() {
-  long sum = 0;
-  int samples = 10;
-  for (int i = 0; i < samples; i++) {
-    sum += analogRead(BTN);
-    delay(2);
-  }
-  return sum / samples;
-}
-
-void setAllLeds(uint8_t r, uint8_t g, uint8_t b) {
-  for (int i = 0; i < LED_COUNT; i++) {
-    strip.setPixelColor(i, strip.Color(r, g, b));
-  }
-  strip.show();
-}
+int lastButton = 0;     // 0 = none, 1 = SELECT, 2 = UP, 3 = DOWN, 4 = BACK
 
 void setup() {
   Serial.begin(9600);
-  strip.begin();
-  strip.clear();
-  strip.show();
-  Serial.println(F("Calibrated Keypad Color Controller Ready"));
+  Serial.println("Day04_P07 v2026-12-23 17:57");  // shows which code is loaded
+  Serial.println("Press any button...");
+
+  pixels.begin();            // start the RGB LEDs
+  pixels.setBrightness(50);  // keep brightness low (safe for the board)
 }
 
 void loop() {
-  int value = readAveraged();
-  ButtonState state = STATE_NONE;
+  int value = analogRead(BTN_PIN);   // read the buttons (0 to 1023)
+  int button = 0;                    // which button is pressed now
 
-  // Exact Value Matching
-  if (value >= BTN_SELECT_MIN && value <= BTN_SELECT_MAX) {
-    state = STATE_SELECT_WHITE;
-  }
-  else if (value >= BTN_UP_MIN && value <= BTN_UP_MAX) {
-    state = STATE_UP_RED;
-  }
-  else if (value >= BTN_DOWN_MIN && value <= BTN_DOWN_MAX) {
-    state = STATE_DOWN_GREEN;
-  }
-  else if (value >= BTN_BACK_MIN && value <= BTN_BACK_MAX) {
-    state = STATE_BACK_BLUE;
-  }
-  else {
-    state = STATE_NONE;
-  }
+  pixels.clear();                    // start with all LEDs OFF
 
-  // Debounce logic
-  if (state != candidateState) {
-    candidateState = state;
-    candidateStartTime = millis();
+  // Check from the biggest value to the smallest
+  if (value > 981) {                                   // BACK
+    button = 4;
+    pixels.setPixelColor(3, pixels.Color(255, 150, 0));  // LED 3 Yellow
+  }
+  else if (value > 901) {                              // DOWN
+    button = 3;
+    pixels.setPixelColor(2, pixels.Color(0, 0, 255));    // LED 2 Blue
+  }
+  else if (value > 829) {                              // UP
+    button = 2;
+    pixels.setPixelColor(1, pixels.Color(0, 255, 0));    // LED 1 Green
+  }
+  else if (value > 600) {                              // SELECT
+    button = 1;
+    pixels.setPixelColor(0, pixels.Color(255, 0, 0));    // LED 0 Red
   }
 
-  if ((millis() - candidateStartTime) > DEBOUNCE_DELAY) {
-    if (candidateState != lastState) {
+  pixels.show();                     // send the colours to the LEDs
 
-      switch (candidateState) {
-        case STATE_UP_RED:
-          setAllLeds(255, 0, 0); // RED
-          Serial.print(F("Raw: "));
-          Serial.print(value);
-          Serial.println(F(" | State: UP - RED"));
-          break;
-
-        case STATE_DOWN_GREEN:
-          setAllLeds(0, 255, 0); // GREEN
-          Serial.print(F("Raw: "));
-          Serial.print(value);
-          Serial.println(F(" | State: DOWN - GREEN"));
-          break;
-
-        case STATE_BACK_BLUE:
-          setAllLeds(0, 0, 255); // BLUE
-          Serial.print(F("Raw: "));
-          Serial.print(value);
-          Serial.println(F(" | State: BACK - BLUE"));
-          break;
-
-        case STATE_SELECT_WHITE:
-          setAllLeds(255, 255, 255); // WHITE
-          Serial.print(F("Raw: "));
-          Serial.print(value);
-          Serial.println(F(" | State: SELECT - WHITE"));
-          break;
-
-        case STATE_NONE:
-        default:
-          strip.clear();
-          strip.show();
-          Serial.print(F("Raw: "));
-          Serial.print(value);
-          Serial.println(F(" | State: RELEASED (OFF)"));
-          break;
-      }
-
-      lastState = candidateState;
-    }
+  // Print only when the button changes
+  if (button != lastButton) {
+    if (button == 1) Serial.println("SELECT -> LED 0 Red");
+    if (button == 2) Serial.println("UP     -> LED 1 Green");
+    if (button == 3) Serial.println("DOWN   -> LED 2 Blue");
+    if (button == 4) Serial.println("BACK   -> LED 3 Yellow");
+    if (button == 0) Serial.println("No button");
+    lastButton = button;
   }
 }
