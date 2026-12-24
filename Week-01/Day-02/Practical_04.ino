@@ -1,43 +1,35 @@
+// ===================================================
+// Young Engineer | Day 2 | Practical-4: Blink 2 RGB LEDs alternately
+// Version: 2026-12-23 17:39
+// ===================================================
+
 #include <Adafruit_NeoPixel.h>
 
-#define LED_PIN 11
-#define NUM_LEDS 8
+#define LED_PIN    11   // RGB LEDs are connected to pin D11
+#define NUMPIXELS  8    // Our board has 8 RGB LEDs
 
-Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel pixels(NUMPIXELS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-void setup()
-{
-  strip.begin();
-  strip.show();
+int blinkTime = 500;    // time for each LED in milliseconds
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("Day02_P04 v2026-12-23 17:39");   // shows which code is loaded
+
+  pixels.begin();            // start the RGB LEDs
+  pixels.setBrightness(50);  // keep brightness low (safe for the board)
 }
 
-void loop()
-{
-  // Pattern 1
-  strip.clear();
-  strip.setPixelColor(0, strip.Color(255, 0, 0));
-  strip.setPixelColor(1, strip.Color(0, 255, 0));
-  strip.show();
-  delay(300);
+void loop() {
+  // Step 1: LED 0 ON (Red), LED 1 OFF
+  pixels.clear();
+  pixels.setPixelColor(0, pixels.Color(255, 0, 0));   // LED 0 = Red
+  pixels.show();
+  delay(blinkTime);
 
-  // Pattern 2
-  strip.clear();
-  strip.setPixelColor(2, strip.Color(0, 0, 255));
-  strip.setPixelColor(3, strip.Color(255, 255, 0));
-  strip.show();
-  delay(300);
-
-  // Pattern 3
-  strip.clear();
-  strip.setPixelColor(4, strip.Color(0, 255, 255));
-  strip.setPixelColor(5, strip.Color(255, 0, 255));
-  strip.show();
-  delay(300);
-
-  // Pattern 4
-  strip.clear();
-  strip.setPixelColor(6, strip.Color(255, 255, 255));
-  strip.setPixelColor(7, strip.Color(255, 100, 0));
-  strip.show();
-  delay(300);
+  // Step 2: LED 1 ON (Blue), LED 0 OFF
+  pixels.clear();
+  pixels.setPixelColor(1, pixels.Color(0, 0, 255));   // LED 1 = Blue
+  pixels.show();
+  delay(blinkTime);
 }
